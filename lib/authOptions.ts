@@ -61,7 +61,6 @@ export const authOptions: NextAuthOptions = {
   pages: {
     signIn: "/login",
   },
-  // Cookie configuration for subdomain sharing
   cookies: {
     sessionToken: {
       name: process.env.NODE_ENV === 'production'
