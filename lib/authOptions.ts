@@ -69,7 +69,7 @@ export const authOptions: NextAuthOptions = {
       options: {
         domain: process.env.NODE_ENV === 'production' ? '.acehomes.org' : undefined,
         httpOnly: true,
-        sameSite: 'lax',
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
         path: '/',
         secure: process.env.NODE_ENV === 'production'
       }
