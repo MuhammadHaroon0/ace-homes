@@ -68,7 +68,7 @@ export const authOptions: NextAuthOptions = {
         ? '__Secure-next-auth.session-token'
         : 'next-auth.session-token',
       options: {
-        domain: process.env.NODE_ENV === 'production' ? '.ace-homes.com' : undefined,
+        domain: process.env.NODE_ENV === 'production' ? '.acehomes.org' : undefined,
         httpOnly: true,
         sameSite: 'lax',
         path: '/',
