@@ -7,6 +7,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { CheckCircle } from "lucide-react";
 
+const APP_LABELS: Record<string, string> = {
+  canAccessWarehouse: "Warehouse",
+  canAccessZillow: "Property Search",
+  canAccessAccounting: "Accounting",
+  canAccessForeclosure: "Foreclosure",
+};
+
 export default function SignupClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -30,7 +37,6 @@ export default function SignupClient() {
       return;
     }
 
-    // Verify token
     fetch(`/api/invites/verify?token=${token}`)
       .then((res) => res.json())
       .then((data) => {
@@ -54,7 +60,6 @@ export default function SignupClient() {
       setError("Passwords do not match");
       return;
     }
-
     if (formData.password.length < 8) {
       setError("Password must be at least 8 characters");
       return;
@@ -75,14 +80,10 @@ export default function SignupClient() {
       });
 
       const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Signup failed");
-      }
+      if (!res.ok) throw new Error(data.error || "Signup failed");
 
       setSuccess(true);
 
-      // Auto sign in
       setTimeout(async () => {
         await signIn("credentials", {
           email: inviteData.email,
@@ -95,6 +96,11 @@ export default function SignupClient() {
       setSubmitting(false);
     }
   };
+
+  // Collect which apps are granted
+  const grantedApps = inviteData
+    ? Object.entries(APP_LABELS).filter(([key]) => inviteData[key])
+    : [];
 
   if (loading) {
     return (
@@ -132,7 +138,7 @@ export default function SignupClient() {
           <h1 className="text-2xl font-bold text-gray-900 mb-2">
             Account Created!
           </h1>
-          <p className="text-gray-600">Redirecting you to the dashboard...</p>
+          <p className="text-gray-600">Redirecting you to the dashboard…</p>
         </div>
       </div>
     );
@@ -141,12 +147,34 @@ export default function SignupClient() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
       <div className="bg-white p-8 rounded-lg shadow-md max-w-md w-full">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">
+        <h1 className="text-3xl font-bold text-gray-900 mb-1">
           Create Your Account
         </h1>
-        <p className="text-gray-600 mb-6">
-          You&apos;ve been invited as a <strong>{inviteData?.role}</strong>
+        <p className="text-gray-500 text-sm mb-4">
+          You&apos;ve been invited as{" "}
+          <span className="font-semibold text-indigo-600">
+            {inviteData?.role}
+          </span>
         </p>
+
+        {/* App Access Summary */}
+        {grantedApps.length > 0 && (
+          <div className="mb-5 bg-indigo-50 rounded-lg p-3 border border-indigo-100">
+            <p className="text-xs font-semibold text-indigo-700 mb-2 uppercase tracking-wide">
+              Apps you'll have access to
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {grantedApps.map(([, label]) => (
+                <span
+                  key={label}
+                  className="text-xs bg-indigo-600 text-white px-2 py-0.5 rounded-full"
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -157,7 +185,7 @@ export default function SignupClient() {
               type="email"
               value={inviteData?.email || ""}
               disabled
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-500"
             />
           </div>
 
@@ -190,7 +218,7 @@ export default function SignupClient() {
               required
               minLength={8}
             />
-            <p className="text-xs text-gray-500 mt-1">At least 8 characters</p>
+            <p className="text-xs text-gray-400 mt-1">At least 8 characters</p>
           </div>
 
           <div>
@@ -219,7 +247,7 @@ export default function SignupClient() {
             disabled={submitting}
             className="cursor-pointer w-full bg-indigo-600 text-white py-3 rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 font-medium"
           >
-            {submitting ? "Creating Account..." : "Create Account"}
+            {submitting ? "Creating Account…" : "Create Account"}
           </button>
         </form>
       </div>

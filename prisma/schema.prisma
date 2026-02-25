@@ -4,8 +4,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
 
@@ -40,21 +40,53 @@ model Session {
   @@index([userId])
 }
 
+// ─── Global Role ───────────────────────────────────────────────────────────────
+// ADMIN    → super admin, can manage all users & access all apps
+// MANAGER  → warehouse manager (also used by accounting tab)
+// WAREHOUSE→ warehouse staff
+// DRIVER   → warehouse driver
+// STAFF    → general staff (foreclosure / zillow only users)
+enum UserRole {
+  ADMIN
+  MANAGER
+  WAREHOUSE
+  DRIVER
+  STAFF
+}
+
+// ─── Foreclosure-specific role ─────────────────────────────────────────────────
+enum ForeclosureRole {
+  ADMIN
+  STAFF
+}
+
 model User {
-  id              String    @id @default(cuid())
-  name            String?
-  email           String   @unique
-  hashedPassword  String
-  emailVerified   DateTime?
-  image           String?
-  role            UserRole  @default(WAREHOUSE)
-  phone           String?
-  
-  accounts      Account[]
-  sessions      Session[]
-  transactions  Transaction[]
-  auditLogs     AuditLog[]
-receipts  Receipt[]
+  id             String    @id @default(cuid())
+  name           String?
+  email          String    @unique
+  hashedPassword String
+  emailVerified  DateTime?
+  image          String?
+  role           UserRole  @default(STAFF)
+  phone          String?
+
+  // ── Level-1: which apps this user may access ──────────────────────────────
+  canAccessWarehouse    Boolean @default(false)
+  canAccessZillow       Boolean @default(false)
+  canAccessAccounting   Boolean @default(false)
+  canAccessForeclosure  Boolean @default(false)
+
+  // ── Level-2: foreclosure-specific permissions ─────────────────────────────
+  foreclosureRole                      ForeclosureRole @default(STAFF)
+  foreclosureAllowedColumns            String[]        @default([])
+  foreclosureCanDownload               Boolean         @default(false)
+  foreclosureCanChangeColumnVisibility Boolean         @default(false)
+
+  accounts       Account[]
+  sessions       Session[]
+  transactions   Transaction[]
+  auditLogs      AuditLog[]
+  receipts       Receipt[]
   invitesCreated InviteToken[] @relation("InviteCreator")
 
   createdAt DateTime @default(now())
@@ -69,44 +101,65 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
-// Warehouse domain models
-enum UserRole {
-  WAREHOUSE
-  DRIVER
-  MANAGER
+model InviteToken {
+  id          String    @id @default(cuid())
+  email       String
+  token       String    @unique
+  role        UserRole  @default(STAFF)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdById String
+  createdBy   User      @relation("InviteCreator", fields: [createdById], references: [id])
+
+  // ── Level-1: app access granted by this invite ────────────────────────────
+  canAccessWarehouse    Boolean @default(false)
+  canAccessZillow       Boolean @default(false)
+  canAccessAccounting   Boolean @default(false)
+  canAccessForeclosure  Boolean @default(false)
+
+  // ── Level-2: foreclosure-specific permissions ─────────────────────────────
+  foreclosureRole                      ForeclosureRole @default(STAFF)
+  foreclosureAllowedColumns            String[]        @default([])
+  foreclosureCanDownload               Boolean         @default(false)
+  foreclosureCanChangeColumnVisibility Boolean         @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@index([token])
+  @@index([email])
 }
+
+// ─── Warehouse domain models ──────────────────────────────────────────────────
 
 model Item {
-  id            String   @id @default(cuid())
-  itemNo        String   @unique
-  name          String
-  description   String?
-  unit          String   // e.g., "L", "kg", "pcs"
-  priceExVat    Decimal  @db.Decimal(10, 2)
-  vatRate       Decimal  @db.Decimal(5, 2) // e.g., 20.00 for 20%
-  reorderLevel  Int      @default(0)
-  
-  transactions  Transaction[]
- barcodes      Barcode[]
+  id           String   @id @default(cuid())
+  itemNo       String   @unique
+  name         String
+  description  String?
+  unit         String
+  priceExVat   Decimal  @db.Decimal(10, 2)
+  vatRate      Decimal  @db.Decimal(5, 2)
+  reorderLevel Int      @default(0)
+
+  transactions Transaction[]
+  barcodes     Barcode[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
 }
 
-
 model Property {
-  id                String   @id @default(cuid())
-  code              String?   @unique
-  address           String
-  siteManagerEmail  String?
-  isEnabled         Boolean  @default(false)
-  
-  transactions      Transaction[]
+  id               String   @id @default(cuid())
+  code             String?  @unique
+  address          String
+  siteManagerEmail String?
+  isEnabled        Boolean  @default(false)
+
+  transactions Transaction[]
+  receipts     Receipt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  receipts  Receipt[]  // ← ADD THIS LINE
 
   @@index([code])
 }
@@ -117,35 +170,36 @@ enum TransactionType {
 }
 
 model Transaction {
-  id                 String          @id @default(cuid())
-  type               TransactionType
-  itemId             String
-  propertyId         String?
-  qty                Int
-  unitPriceSnapshot  Decimal         @db.Decimal(10, 2)
-  
-  batchRef           String
-  notes              String?
-  deviceId           String?
-  driverInfo         String?         // Can be driver name or notes
-  
-  item               Item            @relation(fields: [itemId], references: [id])
-  property           Property?       @relation(fields: [propertyId], references: [id])
-  createdBy          User?            @relation(fields: [createdById], references: [id])
-  createdById        String?
+  id                String          @id @default(cuid())
+  type              TransactionType
+  itemId            String
+  propertyId        String?
+  qty               Int
+  unitPriceSnapshot Decimal         @db.Decimal(10, 2)
 
-  receiptUrl         String?
-  receiptGenerated   Boolean  @default(false)
-  receiptGeneratedAt DateTime?
-  
-  createdAt          DateTime        @default(now())
+  batchRef   String
+  notes      String?
+  deviceId   String?
+  driverInfo String?
 
-  emailSent      Boolean   @default(false)
-  emailSentAt    DateTime?
+  item        Item      @relation(fields: [itemId], references: [id])
+  property    Property? @relation(fields: [propertyId], references: [id])
+  createdBy   User?     @relation(fields: [createdById], references: [id])
+  createdById String?
 
-  printed        Boolean   @default(false)
-  printedAt      DateTime?
-  printJobId     String?
+  receiptUrl          String?
+  receiptGenerated    Boolean   @default(false)
+  receiptGeneratedAt  DateTime?
+
+  createdAt DateTime @default(now())
+
+  emailSent   Boolean   @default(false)
+  emailSentAt DateTime?
+
+  printed    Boolean   @default(false)
+  printedAt  DateTime?
+  printJobId String?
+
   @@index([type])
   @@index([itemId])
   @@index([propertyId])
@@ -154,46 +208,29 @@ model Transaction {
 }
 
 model AuditLog {
-  id          String   @id @default(cuid())
+  id          String  @id @default(cuid())
   userId      String?
   action      String
   path        String
   payloadHash String?
   metadata    Json?
-  
-  user        User?     @relation(fields: [userId], references: [id])
-  
-  createdAt   DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
 
   @@index([userId])
   @@index([action])
   @@index([createdAt])
 }
 
-model InviteToken {
-  id        String   @id @default(cuid())
-  email     String
-  token     String   @unique
-  role      UserRole @default(WAREHOUSE)
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdById String
-  createdBy   User   @relation("InviteCreator", fields: [createdById], references: [id])
-  
-  createdAt DateTime @default(now())
-  
-  @@index([token])
-  @@index([email])
-}
-
-
 model Barcode {
   id            String @id @default(cuid())
   barcodeValue  String @unique
   itemId        String
   qtyMultiplier Int    @default(1)
-  
-  item          Item   @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 
@@ -201,31 +238,29 @@ model Barcode {
   @@index([itemId])
 }
 
-
 model Ledger {
-  id          String   @id @default(cuid())
-  date        DateTime @db.Date
-  location    String   // "Incoming" or property address
-  inAmount    Decimal  @db.Decimal(10, 2)
-  outAmount   Decimal  @db.Decimal(10, 2)
-  total       Decimal  @db.Decimal(10, 2)
-  signoff     String?
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(cuid())
+  date      DateTime @db.Date
+  location  String
+  inAmount  Decimal  @db.Decimal(10, 2)
+  outAmount Decimal  @db.Decimal(10, 2)
+  total     Decimal  @db.Decimal(10, 2)
+  signoff   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([date, location])
   @@index([date])
 }
 
-
 model MonthlyLedger {
   id        String   @id @default(cuid())
-  month     DateTime @db.Date  // First day of the month
-  location  String   // Property address or "Incoming"
-  inAmount  Decimal  @db.Decimal(10, 2) @default(0)  // ADD THIS
+  month     DateTime @db.Date
+  location  String
+  inAmount  Decimal  @db.Decimal(10, 2) @default(0)
   outAmount Decimal  @db.Decimal(10, 2) @default(0)
-  
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -234,30 +269,28 @@ model MonthlyLedger {
   @@index([location])
 }
 
-
 model Receipt {
-  id                 String    @id @default(cuid())
-  storeLocation      String?   // Optional - may not be in receipt
-  storeAddress       String?   // Optional - may not be in receipt
-  transactionNumber  String
-  orderNumber        String
-  orderDate          DateTime
-  subtotal           Decimal   @db.Decimal(10, 2)
-  tax                Decimal   @db.Decimal(10, 2)
-  total              Decimal   @db.Decimal(10, 2)
-  itemsCount         Int
-  
-  // Property relation - user can select after upload
-  propertyId         String?
-  property           Property? @relation(fields: [propertyId], references: [id])
-  
-  items              ReceiptItem[]
-  uploadedBy         User      @relation(fields: [uploadedById], references: [id])
-  uploadedById       String
-  
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-  
+  id                String    @id @default(cuid())
+  storeLocation     String?
+  storeAddress      String?
+  transactionNumber String
+  orderNumber       String
+  orderDate         DateTime
+  subtotal          Decimal   @db.Decimal(10, 2)
+  tax               Decimal   @db.Decimal(10, 2)
+  total             Decimal   @db.Decimal(10, 2)
+  itemsCount        Int
+
+  propertyId String?
+  property   Property? @relation(fields: [propertyId], references: [id])
+
+  items        ReceiptItem[]
+  uploadedBy   User          @relation(fields: [uploadedById], references: [id])
+  uploadedById String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([storeLocation])
   @@index([orderDate])
   @@index([uploadedById])
@@ -265,18 +298,18 @@ model Receipt {
 }
 
 model ReceiptItem {
-  id          String   @id @default(cuid())
-  receiptId   String
-  itemNo      String
-  name        String
-  quantity    Int
-  priceExVat  Decimal  @db.Decimal(10, 2)
-  unit        String
-  
-  receipt     Receipt  @relation(fields: [receiptId], references: [id], onDelete: Cascade)
-  
-  createdAt   DateTime @default(now())
-  
+  id         String  @id @default(cuid())
+  receiptId  String
+  itemNo     String
+  name       String
+  quantity   Int
+  priceExVat Decimal @db.Decimal(10, 2)
+  unit       String
+
+  receipt Receipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
   @@index([receiptId])
   @@index([itemNo])
 }

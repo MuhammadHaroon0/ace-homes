@@ -1,3 +1,4 @@
+// app/api/invites/verify/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -8,9 +9,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Token is required" }, { status: 400 });
   }
 
-  const invite = await prisma.inviteToken.findUnique({
-    where: { token },
-  });
+  const invite = await prisma.inviteToken.findUnique({ where: { token } });
 
   if (!invite) {
     return NextResponse.json(
@@ -36,5 +35,16 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     email: invite.email,
     role: invite.role,
+    // Level-1: app access
+    canAccessWarehouse: invite.canAccessWarehouse,
+    canAccessZillow: invite.canAccessZillow,
+    canAccessAccounting: invite.canAccessAccounting,
+    canAccessForeclosure: invite.canAccessForeclosure,
+    // Level-2: foreclosure permissions
+    foreclosureRole: invite.foreclosureRole,
+    foreclosureAllowedColumns: invite.foreclosureAllowedColumns,
+    foreclosureCanDownload: invite.foreclosureCanDownload,
+    foreclosureCanChangeColumnVisibility:
+      invite.foreclosureCanChangeColumnVisibility,
   });
 }
