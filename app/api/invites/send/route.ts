@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Generate token and prepare invite data
   const token = generateInviteToken();
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + 7);
@@ -74,27 +75,27 @@ export async function POST(req: NextRequest) {
   // ADMIN gets full access to everything automatically
   const isAdmin = role === "ADMIN";
 
-  await prisma.inviteToken.create({
-    data: {
-      email,
-      token,
-      role: role as UserRole,
-      expiresAt,
-      createdById: currentUser.id,
-      // Level-1: ADMIN always gets all apps
-      canAccessWarehouse: isAdmin || !!canAccessWarehouse,
-      canAccessZillow: isAdmin || !!canAccessZillow,
-      canAccessAccounting: isAdmin || !!canAccessAccounting,
-      canAccessForeclosure: isAdmin || !!canAccessForeclosure,
-      // Level-2 foreclosure: ADMIN always gets full foreclosure access
-      foreclosureRole: isAdmin ? ForeclosureRole.ADMIN : ((foreclosureRole as ForeclosureRole) ?? ForeclosureRole.STAFF),
-      foreclosureAllowedColumns: foreclosureAllowedColumns ?? [],
-      foreclosureCanDownload: isAdmin || !!foreclosureCanDownload,
-      foreclosureCanChangeColumnVisibility: isAdmin || !!foreclosureCanChangeColumnVisibility,
-    },
-  });
+  // Prepare invite data (but don't save to DB yet)
+  const inviteData = {
+    email,
+    token,
+    role: role as UserRole,
+    expiresAt,
+    createdById: currentUser.id,
+    // Level-1: ADMIN always gets all apps
+    canAccessWarehouse: isAdmin || !!canAccessWarehouse,
+    canAccessZillow: isAdmin || !!canAccessZillow,
+    canAccessAccounting: isAdmin || !!canAccessAccounting,
+    canAccessForeclosure: isAdmin || !!canAccessForeclosure,
+    // Level-2 foreclosure: ADMIN always gets full foreclosure access
+    foreclosureRole: isAdmin ? ForeclosureRole.ADMIN : ((foreclosureRole as ForeclosureRole) ?? ForeclosureRole.STAFF),
+    foreclosureAllowedColumns: foreclosureAllowedColumns ?? [],
+    foreclosureCanDownload: isAdmin || !!foreclosureCanDownload,
+    foreclosureCanChangeColumnVisibility: isAdmin || !!foreclosureCanChangeColumnVisibility,
+  };
 
   try {
+    // Step 1: Send email FIRST (before creating DB record)
     const inviterName = currentUser.name || "Admin";
     const templateParams = {
       recipientEmail: email,
@@ -111,12 +112,32 @@ export async function POST(req: NextRequest) {
       text: generateInviteEmailText(templateParams),
     });
 
-    console.log(`✅ Invite email sent to ${email}`);
+    // Step 2: Only create invite token in DB AFTER email succeeds
+    await prisma.inviteToken.create({
+      data: inviteData,
+    });
+
+    console.log(`✅ Invite email sent to ${email} and invite token created`);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("❌ Failed to send invite email:", error);
+    
+    // Email failed — no invite token created in DB
+    // Check if it was an email error or DB error
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    
+    // If email failed, we never created the DB record, so we're good
+    // If DB creation failed after email succeeded, log it but don't expose internal details
+    if (errorMessage.includes("sendMail") || errorMessage.includes("SMTP") || errorMessage.includes("email")) {
+      return NextResponse.json(
+        { error: "Failed to send invitation email. No invite was created." },
+        { status: 500 }
+      );
+    }
+    
+    // DB error after email succeeded (rare edge case)
     return NextResponse.json(
-      { error: "Failed to send invitation email" },
+      { error: "Email sent but failed to save invite. Please try again." },
       { status: 500 }
     );
   }
