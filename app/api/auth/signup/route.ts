@@ -33,6 +33,9 @@ export async function POST(req: NextRequest) {
 
   const hashedPassword = await bcrypt.hash(password, 12);
 
+  // ADMIN always gets full access regardless of what was stored in the invite
+  const isAdmin = invite.role === "ADMIN";
+
   // Create user in parent app DB with all permission fields from the invite
   const user = await prisma.user.create({
     data: {
@@ -40,17 +43,17 @@ export async function POST(req: NextRequest) {
       name,
       role: invite.role,
       hashedPassword,
-      // Level-1: app access
-      canAccessWarehouse: invite.canAccessWarehouse,
-      canAccessZillow: invite.canAccessZillow,
-      canAccessAccounting: invite.canAccessAccounting,
-      canAccessForeclosure: invite.canAccessForeclosure,
-      // Level-2: foreclosure permissions
-      foreclosureRole: invite.foreclosureRole,
+      // Level-1: app access (ADMIN gets all)
+      canAccessWarehouse: isAdmin || invite.canAccessWarehouse,
+      canAccessZillow: isAdmin || invite.canAccessZillow,
+      canAccessAccounting: isAdmin || invite.canAccessAccounting,
+      canAccessForeclosure: isAdmin || invite.canAccessForeclosure,
+      // Level-2: foreclosure permissions (ADMIN gets full access)
+      foreclosureRole: isAdmin ? "ADMIN" : invite.foreclosureRole,
       foreclosureAllowedColumns: invite.foreclosureAllowedColumns,
-      foreclosureCanDownload: invite.foreclosureCanDownload,
+      foreclosureCanDownload: isAdmin || invite.foreclosureCanDownload,
       foreclosureCanChangeColumnVisibility:
-        invite.foreclosureCanChangeColumnVisibility,
+        isAdmin || invite.foreclosureCanChangeColumnVisibility,
     },
   });
 

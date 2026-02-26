@@ -71,6 +71,9 @@ export async function POST(req: NextRequest) {
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + 7);
 
+  // ADMIN gets full access to everything automatically
+  const isAdmin = role === "ADMIN";
+
   await prisma.inviteToken.create({
     data: {
       email,
@@ -78,16 +81,16 @@ export async function POST(req: NextRequest) {
       role: role as UserRole,
       expiresAt,
       createdById: currentUser.id,
-      // Level-1
-      canAccessWarehouse: !!canAccessWarehouse,
-      canAccessZillow: !!canAccessZillow,
-      canAccessAccounting: !!canAccessAccounting,
-      canAccessForeclosure: !!canAccessForeclosure,
-      // Level-2 foreclosure
-      foreclosureRole: (foreclosureRole as ForeclosureRole) ?? "STAFF",
+      // Level-1: ADMIN always gets all apps
+      canAccessWarehouse: isAdmin || !!canAccessWarehouse,
+      canAccessZillow: isAdmin || !!canAccessZillow,
+      canAccessAccounting: isAdmin || !!canAccessAccounting,
+      canAccessForeclosure: isAdmin || !!canAccessForeclosure,
+      // Level-2 foreclosure: ADMIN always gets full foreclosure access
+      foreclosureRole: isAdmin ? ForeclosureRole.ADMIN : ((foreclosureRole as ForeclosureRole) ?? ForeclosureRole.STAFF),
       foreclosureAllowedColumns: foreclosureAllowedColumns ?? [],
-      foreclosureCanDownload: !!foreclosureCanDownload,
-      foreclosureCanChangeColumnVisibility: !!foreclosureCanChangeColumnVisibility,
+      foreclosureCanDownload: isAdmin || !!foreclosureCanDownload,
+      foreclosureCanChangeColumnVisibility: isAdmin || !!foreclosureCanChangeColumnVisibility,
     },
   });
 

@@ -313,3 +313,96 @@ model ReceiptItem {
   @@index([receiptId])
   @@index([itemNo])
 }
+
+
+
+// ─── Foreclosure domain models ────────────────────────────────────────────────
+
+model PropertyData {
+  id               String  @id @default(cuid())
+  OwnerLName       String?
+  OwnerFName       String?
+  StreetNo         String?
+  StreetName       String?
+  StreetType       String?
+  City             String?
+  Zip              String?
+  Subdivision      String?
+  Zone             String?
+  TaxValue         String?
+  DatePurch        String?
+  PurchPrice       String?
+  Bedrooms         String?
+  Bathrooms        String?
+  HalfBathrooms    String?
+  SquareFt         String?
+  Stories          String?
+  YrBuilt          String?
+  LotSize          String?
+  OrigDate         String?
+  MortgageAmount   String?
+  OpeningBid       String?
+  Mortgagee        String?
+  DeedBook         String?
+  PageNo           String?
+  AttyName         String?
+  AttyNo           String?
+  SubjectTo        String?
+  County           String?
+  Pursue           String?
+  Comps            String?
+  Zillow           String?
+  Comments         String?
+  MaxBid           String?
+  ZillowUrl        String?
+  Source           String?
+  Status           String?
+  AuctionCom       String?
+  CountyAssignment String?
+  CreatedAtDate    String?
+  FcDate           String?
+  AirtableID       String? @unique
+
+  @@index([CreatedAtDate])
+  @@index([County])
+}
+
+model ColumnMetadata {
+  id             String  @id @default(cuid())
+  columnName     String
+  county         String
+  countyDate     String?
+  isVisible      Boolean @default(true)
+  size           Int
+  enableResizing Boolean @default(true)
+  editable       Boolean @default(true)
+  order          Int
+
+  @@unique([columnName, county, countyDate])
+}
+
+model County {
+  id       String  @id @default(cuid())
+  name     String
+  date     String
+  category String?
+
+  @@unique([name, date])
+}
+
+model FieldChange {
+  id         String   @id @default(cuid())
+  airtableId String
+  columnName String
+  oldValue   String?
+  newValue   String?
+  changedAt  DateTime @default(now())
+  isCleared  Boolean  @default(false)
+
+  @@index([airtableId])
+}
+
+model Category {
+  id   String @id @default(cuid())
+  name String @unique
+}

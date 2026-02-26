@@ -21,6 +21,12 @@ export default function DashboardPage() {
     if (status === "authenticated" && session && !activeTab) {
       const user = session.user;
 
+      // ADMIN sees all apps — default to warehouse (first app in the nav)
+      if (user.role === "ADMIN") {
+        setActiveTab("warehouse");
+        return;
+      }
+
       // Warehouse roles always have warehouse access (even before explicit flag is set)
       const hasWarehouse =
         user.canAccessWarehouse ||
@@ -36,9 +42,6 @@ export default function DashboardPage() {
         setActiveTab("accounting");
       } else if (user.canAccessForeclosure) {
         setActiveTab("foreclosure");
-      } else if (user.role === "ADMIN") {
-        // Admin with no specific app access yet → land on User Management
-        setActiveTab("users");
       } else {
         // No app access at all
         setActiveTab("no-access");
