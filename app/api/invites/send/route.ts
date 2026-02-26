@@ -94,8 +94,9 @@ export async function POST(req: NextRequest) {
     foreclosureCanChangeColumnVisibility: isAdmin || !!foreclosureCanChangeColumnVisibility,
   };
 
+  // Step 1: Send email FIRST (before creating DB record)
+  let emailSent = false;
   try {
-    // Step 1: Send email FIRST (before creating DB record)
     const inviterName = currentUser.name || "Admin";
     const templateParams = {
       recipientEmail: email,
@@ -112,30 +113,28 @@ export async function POST(req: NextRequest) {
       text: generateInviteEmailText(templateParams),
     });
 
-    // Step 2: Only create invite token in DB AFTER email succeeds
+    emailSent = true;
+    console.log(`✅ Invite email sent to ${email}`);
+  } catch (emailError) {
+    // Email failed — return immediately, no DB record created
+    console.error("❌ Failed to send invite email:", emailError);
+    return NextResponse.json(
+      { error: "Failed to send invitation email. No invite was created." },
+      { status: 500 }
+    );
+  }
+
+  // Step 2: Only create invite token in DB AFTER email succeeds
+  try {
     await prisma.inviteToken.create({
       data: inviteData,
     });
 
-    console.log(`✅ Invite email sent to ${email} and invite token created`);
+    console.log(`✅ Invite token created in DB for ${email}`);
     return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("❌ Failed to send invite email:", error);
-    
-    // Email failed — no invite token created in DB
-    // Check if it was an email error or DB error
-    const errorMessage = error instanceof Error ? error.message : "Unknown error";
-    
-    // If email failed, we never created the DB record, so we're good
-    // If DB creation failed after email succeeded, log it but don't expose internal details
-    if (errorMessage.includes("sendMail") || errorMessage.includes("SMTP") || errorMessage.includes("email")) {
-      return NextResponse.json(
-        { error: "Failed to send invitation email. No invite was created." },
-        { status: 500 }
-      );
-    }
-    
-    // DB error after email succeeded (rare edge case)
+  } catch (dbError) {
+    // DB creation failed after email succeeded (rare edge case)
+    console.error("❌ Email sent but failed to create invite token in DB:", dbError);
     return NextResponse.json(
       { error: "Email sent but failed to save invite. Please try again." },
       { status: 500 }
