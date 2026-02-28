@@ -101,7 +101,7 @@ export default function SendInviteModal({ onClose, onSuccess }: SendInviteModalP
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 overflow-y-auto">
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 overflow-y-auto text-black">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl my-4">
         {/* Header */}
         <div className="flex justify-between items-center p-6 border-b">
