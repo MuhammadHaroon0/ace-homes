@@ -264,6 +264,9 @@ model MonthlyLedger {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  accountingChecked   Boolean   @default(false)
+  accountingCheckedAt DateTime?
+
   @@unique([month, location])
   @@index([month])
   @@index([location])
