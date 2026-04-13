@@ -138,6 +138,8 @@ model Item {
   description  String?
   unit         String
   priceExVat   Decimal  @db.Decimal(10, 2)
+  sellPriceExVat  Decimal? @db.Decimal(10, 2)
+
   vatRate      Decimal  @db.Decimal(5, 2)
   reorderLevel Int      @default(0)
 
@@ -353,6 +355,7 @@ model PropertyData {
   SubjectTo        String?
   County           String?
   Pursue           String?
+  LastFoundDate    String?
   Comps            String?
   Zillow           String?
   Comments         String?
@@ -408,4 +411,19 @@ model FieldChange {
 model Category {
   id   String @id @default(cuid())
   name String @unique
+}
+
+
+model Printer {
+  id        String @id @default(cuid())
+  name      String
+  printerId String @unique
+}
+
+model SystemConfig {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
