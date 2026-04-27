@@ -2,9 +2,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Mail, Pencil, Trash2, RefreshCw, UserPlus } from "lucide-react";
+import { Mail, Pencil, Trash2, RefreshCw, UserPlus, Users as UsersIcon, Printer as PrinterIcon } from "lucide-react";
 import SendInviteModal from "@/components/user-management/SendInviteModal";
 import EditPermissionsModal from "@/components/user-management/EditPermissionsModal";
+import PrinterManagementPanel from "@/components/user-management/PrinterManagementPanel";
 
 interface ManagedUser {
   id: string;
@@ -37,7 +38,10 @@ const ROLE_COLORS: Record<string, string> = {
   STAFF: "bg-gray-100 text-gray-600",
 };
 
+type SubTab = "users" | "printers";
+
 export default function UserManagementPage() {
+  const [subTab, setSubTab] = useState<SubTab>("users");
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [loading, setLoading] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -85,6 +89,36 @@ export default function UserManagementPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
+      {/* Sub-tab selector */}
+      <div className="mb-6 flex gap-1 border-b border-gray-200">
+        <button
+          onClick={() => setSubTab("users")}
+          className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+            subTab === "users"
+              ? "border-indigo-600 text-indigo-700"
+              : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+          }`}
+        >
+          <UsersIcon size={16} />
+          Users
+        </button>
+        <button
+          onClick={() => setSubTab("printers")}
+          className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+            subTab === "printers"
+              ? "border-indigo-600 text-indigo-700"
+              : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+          }`}
+        >
+          <PrinterIcon size={16} />
+          Printers
+        </button>
+      </div>
+
+      {subTab === "printers" ? (
+        <PrinterManagementPanel />
+      ) : (
+        <>
       {/* Page Header */}
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -283,6 +317,8 @@ export default function UserManagementPage() {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );
